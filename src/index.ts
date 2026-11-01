@@ -24,12 +24,15 @@ dotenv.config();
 
 const app = express();
 
+// FRONTEND_LOCAL is local-dev only. Even if set on Vercel, production ignores it.
 const allowedOrigins = [
-  process.env.FRONTEND_LOCAL,
+  process.env.NODE_ENV !== 'production'
+    ? process.env.FRONTEND_LOCAL
+    : undefined,
   process.env.FRONTEND_VERCEL,
   process.env.FRONTEND_DNS,
   process.env.FRONTEND_ROOT,
-].filter(Boolean); // Remove any undefined values
+].filter(Boolean);
 
 // Custom CORS middleware for better security
 const customCors = (
@@ -166,7 +169,7 @@ app.use(
   generalRateLimiter,
   appointmentRoutes,
 );
-// Webhook route to match PhonePe dashboard configuration exactly
+// TEMPORARY: PhonePe webhook router stub (SDK uninstalled; see src/preserved/phonepe)
 app.use(
   '/payment',
   validateRequestSize(10), // 10KB max for webhook data
@@ -179,10 +182,11 @@ app.get('/webhook-health', (req, res) => {
   try {
     res.json({
       success: true,
-      message: 'Webhook endpoint is healthy',
+      message: 'Webhook endpoint stub healthy (PhonePe temporarily disabled)',
       timestamp: new Date().toISOString(),
       environment: process.env.NODE_ENV || 'development',
-      phonepeEnv: process.env.PHONEPE_ENV,
+      phonepeDisabled: true,
+      /* PRESERVED: phonepeEnv: process.env.PHONEPE_ENV, */
       ip: req.ip,
     });
   } catch (error) {

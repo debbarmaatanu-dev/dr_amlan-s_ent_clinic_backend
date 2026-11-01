@@ -1,4 +1,4 @@
-# Dr. (Major) Amlan's ENT Clinic — Backend
+# Major Amlan's ENT & Allergy Clinic — Backend
 
 Express + TypeScript backend for the clinic website. This repository is deployed as a **separate Vercel project** from the frontend SPA.
 

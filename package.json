@@ -7,9 +7,10 @@
     "build": "npx tsc",
     "start": "node dist/src/index.js",
     "dev": "tsx watch src/index.ts",
-    "test": "npm test",
-    "lint": "npx eslint .",
+    "test": "jest --config jest.config.cjs",
+    "lint": "npx eslint . && npx prettier . --check",
     "format": "npx prettier . --write",
+    "format:check": "npx prettier . --check",
     "allow-scripts": "npx allow-scripts auto"
   },
   "keywords": [],
@@ -22,37 +23,43 @@
     "type": "git",
     "url": "https://github.com/debbarmaatanu-dev/dr_amlan-s_ent_clinic_backend"
   },
-  "description": "Express Backend for Dr. Amlan's ENT Clinic",
+  "description": "Express Backend for Major Amlan's ENT & Allergy Clinic",
   "dependencies": {
-    "@phonepe-pg/pg-sdk-node": "2.0.6",
-    "cloudinary": "2.10.0",
-    "dotenv": "17.4.2",
-    "express": "5.2.1",
-    "express-rate-limit": "8.5.2",
-    "fallow": "2.98.0",
+    "cloudinary": "2.11.0",
+    "dotenv": "18.0.9",
+    "express": "5.3.0",
+    "express-rate-limit": "8.7.2",
+    "fallow": "3.38.1",
     "firebase-admin": "13.8.0",
-    "helmet": "8.2.0",
-    "multer": "2.2.0"
+    "helmet": "8.3.0",
+    "multer": "2.5.0"
   },
   "devDependencies": {
+    "@babel/core": "8.0.10",
+    "@babel/preset-env": "8.0.7",
+    "@babel/preset-typescript": "8.0.7",
     "@eslint/js": "10.0.1",
-    "@lavamoat/allow-scripts": "5.0.2",
+    "@jest/globals": "30.5.2",
+    "@lavamoat/allow-scripts": "5.1.0",
     "@types/express": "5.0.6",
-    "@types/multer": "2.1.0",
-    "@types/node": "25.9.3",
-    "@typescript-eslint/eslint-plugin": "8.61.1",
-    "@typescript-eslint/parser": "8.61.1",
-    "eslint": "10.5.0",
+    "@types/jest": "30.0.0",
+    "@types/multer": "2.3.0",
+    "@types/node": "26.6.6",
+    "@typescript-eslint/eslint-plugin": "8.72.1",
+    "@typescript-eslint/parser": "8.72.1",
+    "babel-jest": "30.5.2",
+    "eslint": "10.14.0",
     "eslint-config-prettier": "10.1.8",
     "eslint-import-resolver-typescript": "4.4.5",
-    "eslint-plugin-import-x": "4.16.2",
-    "eslint-plugin-prettier": "5.5.6",
-    "globals": "17.6.0",
+    "eslint-plugin-import-x": "4.17.1",
+    "eslint-plugin-prettier": "5.5.7",
+    "globals": "17.13.0",
+    "jest": "30.5.2",
     "jiti": "2.7.0",
-    "prettier": "3.8.4",
-    "tsx": "4.22.4",
+    "prettier": "3.9.10",
+    "tsx": "4.23.15",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.61.1"
+    "typescript-eslint": "8.72.1"
   },
   "trustedDependencies": [
     "unrs-resolver",
@@ -62,12 +69,26 @@
   "lavamoat": {
     "allowScripts": {
       "eslint-import-resolver-typescript>unrs-resolver#1.11.1": true,
-      "firebase-admin>@firebase/database-types>@firebase/util#1.15.0": true,
-      "firebase-admin>@google-cloud/firestore>protobufjs#7.5.6": true
+      "firebase-admin>@firebase/database-types>@firebase/util#1.15.1": true,
+      "firebase-admin>@google-cloud/firestore>protobufjs#7.6.6": true,
+      "eslint-plugin-import-x>unrs-resolver#1.12.2": false,
+      "tsx>esbuild#0.28.1": false,
+      "jest>@jest/core>jest-haste-map>@parcel/watcher#2.6.0": true
     }
   },
   "overrides": {
-    "class-transformer": "0.3.2",
-    "uuid": "11.1.1"
+    "uuid": "11.1.1",
+    "body-parser": "2.4.0",
+    "qs": "6.17.1",
+    "ip-address": "10.7.5",
+    "@fastify/busboy": "3.2.4",
+    "@grpc/grpc-js": "1.14.7",
+    "node-forge": "1.4.2",
+    "protobufjs": "7.6.6",
+    "undici": "6.29.1",
+    "tar": "7.5.22",
+    "glob": "14.0.3",
+    "minimatch": "11.0.3",
+    "brace-expansion": "5.0.12"
   }
 }

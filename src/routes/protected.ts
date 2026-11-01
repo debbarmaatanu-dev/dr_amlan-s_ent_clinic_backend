@@ -88,48 +88,56 @@ router.get(
       // Check refund status for each booking
       const bookingsWithStatus = await Promise.all(
         sortedBookings.map(async (booking: BookingData) => {
-          let paymentStatus = 'successful';
+          // TEMPORARY pay-at-clinic bookings: preserve stored status for admin UI.
+          // Paid PhonePe path previously always started as 'successful' (kept below).
+          let paymentStatus =
+            booking.paymentStatus === 'pay_at_clinic'
+              ? 'pay_at_clinic'
+              : 'successful';
           let refundInfo = null;
 
-          try {
-            // Check if there's a refund record for this booking
-            const refundSnapshot = await db
-              .collection('refunds')
-              .where('originalTransactionId', '==', booking.orderId)
-              .limit(1)
-              .get();
-
-            if (!refundSnapshot.empty) {
-              const refundData = refundSnapshot.docs[0].data();
-              paymentStatus = 'refund_initiated';
-              refundInfo = {
-                refundId: refundData.refundId,
-                status: refundData.status,
-                reason: refundData.reason,
-              };
-            } else {
-              // Check if there's a failed refund record
-              const failedRefundDoc = await db
-                .collection('failed_refunds')
-                .doc(booking.orderId)
+          // Skip refund lookup for unpaid clinic bookings (no PhonePe txn).
+          if (booking.paymentStatus !== 'pay_at_clinic') {
+            try {
+              // Check if there's a refund record for this booking
+              const refundSnapshot = await db
+                .collection('refunds')
+                .where('originalTransactionId', '==', booking.orderId)
+                .limit(1)
                 .get();
 
-              if (failedRefundDoc.exists) {
-                paymentStatus = 'refund_pending';
+              if (!refundSnapshot.empty) {
+                const refundData = refundSnapshot.docs[0].data();
+                paymentStatus = 'refund_initiated';
                 refundInfo = {
-                  reason:
-                    failedRefundDoc.data()?.reason ||
-                    'Refund processing failed',
-                  status: 'manual_required',
+                  refundId: refundData.refundId,
+                  status: refundData.status,
+                  reason: refundData.reason,
                 };
+              } else {
+                // Check if there's a failed refund record
+                const failedRefundDoc = await db
+                  .collection('failed_refunds')
+                  .doc(booking.orderId)
+                  .get();
+
+                if (failedRefundDoc.exists) {
+                  paymentStatus = 'refund_pending';
+                  refundInfo = {
+                    reason:
+                      failedRefundDoc.data()?.reason ||
+                      'Refund processing failed',
+                    status: 'manual_required',
+                  };
+                }
               }
+            } catch (error) {
+              console.error(
+                'Error checking refund status for booking:',
+                booking.orderId,
+                error,
+              );
             }
-          } catch (error) {
-            console.error(
-              'Error checking refund status for booking:',
-              booking.orderId,
-              error,
-            );
           }
 
           return {
@@ -142,7 +150,12 @@ router.get(
             amount: booking.amount,
             paymentId: booking.paymentId,
             orderId: booking.orderId,
-            paymentMethod: booking.paymentMethod || 'UPI',
+            // TEMPORARY: prefer stored method; PhonePe path defaulted to 'UPI'
+            paymentMethod:
+              booking.paymentMethod ||
+              (booking.paymentStatus === 'pay_at_clinic'
+                ? 'pay_at_clinic'
+                : 'UPI'),
             timestamp: booking.timestamp,
             paymentStatus,
             refundInfo,

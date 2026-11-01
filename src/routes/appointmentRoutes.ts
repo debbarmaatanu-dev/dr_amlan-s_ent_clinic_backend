@@ -1,16 +1,143 @@
 import express from 'express';
 import type {BookingData} from '../types/types.js';
 import {db} from '../services/firebaseAdmin.js';
+import {confirmPayAtClinicBooking} from '../services/bookingService.js';
+import {validateBookingDate} from '../utils/clinicSchedule.js';
+import {isClinicOpen} from '../services/clinicService.js';
+import {logger} from '../utils/logger.js';
 
 const router = express.Router();
 
 /**
  * Format date from YYYY-MM-DD to DD-MM-YYYY for Firestore document ID
+ * (shared helper used by search / slots / temporary book-pay-at-clinic)
  */
+
 const formatDateToDocId = (dateString: string): string => {
   const [year, month, day] = dateString.split('-');
   return `${day}-${month}-${year}`;
 };
+
+/**
+ * TEMPORARY: POST /api/appointment/book-pay-at-clinic
+ * Book online without PhonePe; payment collected at the clinic.
+ * PhonePe create-order / confirmBooking pipeline remains in paymentRoutes + bookingService.
+ */
+router.post('/book-pay-at-clinic', async (req, res) => {
+  try {
+    const {date, name, gender, age, phone, amount} = req.body;
+
+    if (!date || !name || !gender || !age || !phone) {
+      return res.status(400).json({
+        success: false,
+        error: 'Missing required fields',
+      });
+    }
+
+    if (amount !== 500) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid amount',
+      });
+    }
+
+    const phoneRegex = /^[6-9]\d{9}$/;
+    if (!phoneRegex.test(phone)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid phone number',
+      });
+    }
+
+    const dateValidation = validateBookingDate(date);
+    if (!dateValidation.isValid) {
+      return res.status(400).json({
+        success: false,
+        error: dateValidation.error || 'Invalid appointment date',
+      });
+    }
+
+    const clinicStatus = await isClinicOpen();
+    if (!clinicStatus.isOpen) {
+      return res.status(400).json({
+        success: false,
+        error: clinicStatus.reason || 'Clinic bookings are temporarily closed',
+        code: 'CLINIC_CLOSED',
+      });
+    }
+
+    // TEMPORARY: daily online slot cap disabled (restore 10-slot limit later)
+    /* PRESERVED slot limit pre-check:
+    const docId = formatDateToDocId(date);
+    const docSnap = await db
+      .collection('appointment_bookings')
+      .doc(docId)
+      .get();
+
+    if (docSnap.exists) {
+      const data = docSnap.data();
+      const bookings = data?.bookings || [];
+      if (bookings.length >= 10) {
+        return res.status(400).json({
+          success: false,
+          error: 'No slots available for this date',
+        });
+      }
+    }
+    */
+
+    logger.log('Creating pay-at-clinic booking for:', {
+      date,
+      name,
+      phone,
+      amount,
+    });
+
+    const bookingResult = await confirmPayAtClinicBooking({
+      date,
+      name,
+      gender,
+      age,
+      phone,
+      amount,
+    });
+
+    if (!bookingResult.success || !bookingResult.booking) {
+      return res.status(400).json({
+        success: false,
+        error: bookingResult.error || 'Failed to confirm booking',
+      });
+    }
+
+    return res.json({
+      success: true,
+      slotNumber: bookingResult.slotNumber,
+      date: bookingResult.date,
+      name: bookingResult.name,
+      orderId: bookingResult.orderId,
+      paymentId: bookingResult.paymentId,
+      booking: {
+        slotNumber: bookingResult.booking.slotNumber,
+        date: bookingResult.date,
+        name: bookingResult.booking.name,
+        gender: bookingResult.booking.gender,
+        age: bookingResult.booking.age,
+        phone: bookingResult.booking.phone,
+        amount: bookingResult.booking.amount,
+        paymentId: bookingResult.booking.paymentId,
+        orderId: bookingResult.booking.orderId,
+        paymentMethod: bookingResult.booking.paymentMethod,
+        paymentStatus: bookingResult.booking.paymentStatus,
+      },
+    });
+  } catch (error) {
+    logger.error('Error in book-pay-at-clinic:', error);
+    return res.status(500).json({
+      success: false,
+      error: 'Internal server error',
+    });
+  }
+});
 
 /**
  * POST /api/appointment/search
@@ -78,7 +205,10 @@ router.post('/search', async (req, res) => {
         amount: booking.amount,
         paymentId: booking.paymentId,
         orderId: booking.orderId,
-        paymentMethod: booking.paymentMethod || 'UPI',
+        paymentMethod:
+          booking.paymentMethod ||
+          (booking.paymentStatus === 'pay_at_clinic' ? 'pay_at_clinic' : 'UPI'),
+        paymentStatus: booking.paymentStatus,
       };
 
       return res.json({
@@ -103,7 +233,10 @@ router.post('/search', async (req, res) => {
       amount: booking.amount,
       paymentId: booking.paymentId,
       orderId: booking.orderId,
-      paymentMethod: booking.paymentMethod || 'UPI',
+      paymentMethod:
+        booking.paymentMethod ||
+        (booking.paymentStatus === 'pay_at_clinic' ? 'pay_at_clinic' : 'UPI'),
+      paymentStatus: booking.paymentStatus,
       timestamp: booking.timestamp,
     }));
 
@@ -140,6 +273,8 @@ router.get('/available-slots', async (req, res) => {
       });
     }
 
+    // TEMPORARY: no daily online slot cap — always report slots open for UI.
+    /* PRESERVED 10-slot remaining math:
     const docId = formatDateToDocId(dateParam);
     const docSnap = await db
       .collection('appointment_bookings')
@@ -154,6 +289,8 @@ router.get('/available-slots', async (req, res) => {
     } else {
       availableSlots = 10;
     }
+    */
+    const availableSlots = 999;
 
     return res.json({
       success: true,

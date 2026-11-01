@@ -83,10 +83,12 @@ export const confirmBooking = async (
         const data = docSnap.data();
         bookings = data?.bookings || [];
 
-        // Check if slots are still available
+        // TEMPORARY: daily online slot cap disabled (restore 10-slot limit later)
+        /* PRESERVED slot limit:
         if (bookings.length >= 10) {
           throw new Error('NO_SLOTS_AVAILABLE');
         }
+        */
 
         // Find next slot number
         const maxSlot = bookings.reduce(
@@ -150,6 +152,90 @@ export const confirmBooking = async (
     };
   } catch (error: unknown) {
     console.error('Error confirming booking:', error);
+
+    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+    /* @ts-ignore */
+    if (error.message === 'NO_SLOTS_AVAILABLE') {
+      return {success: false, error: 'No slots available for this date'};
+    }
+
+    return {success: false, error: 'Failed to confirm booking'};
+  }
+};
+
+/**
+ * TEMPORARY: Confirm booking with payment at clinic (no PhonePe / no pending_bookings).
+ * Preserves paid `confirmBooking` above for gateway restore.
+ */
+export const confirmPayAtClinicBooking = async (
+  bookingData: BookingCreationData,
+) => {
+  try {
+    const orderId = `clinic_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
+    const paymentId = 'PAY_AT_CLINIC';
+
+    const result = await db.runTransaction(async (transaction: Transaction) => {
+      const docId = formatDateToDocId(bookingData.date);
+      const docRef = db.collection('appointment_bookings').doc(docId);
+      const docSnap = await transaction.get(docRef);
+
+      let bookings: BookingData[] = [];
+      let nextSlotNumber = 1;
+
+      if (docSnap.exists) {
+        const data = docSnap.data();
+        bookings = data?.bookings || [];
+
+        // TEMPORARY: daily online slot cap disabled (restore 10-slot limit later)
+        /* PRESERVED slot limit:
+        if (bookings.length >= 10) {
+          throw new Error('NO_SLOTS_AVAILABLE');
+        }
+        */
+
+        const maxSlot = bookings.reduce(
+          (max: number, b: BookingData) => Math.max(max, b.slotNumber),
+          0,
+        );
+        nextSlotNumber = maxSlot + 1;
+      }
+
+      const newBooking: BookingData = {
+        slotNumber: nextSlotNumber,
+        name: bookingData.name,
+        gender: bookingData.gender,
+        age: bookingData.age,
+        phone: bookingData.phone,
+        paymentId,
+        orderId,
+        amount: bookingData.amount,
+        paymentStatus: 'pay_at_clinic',
+        paymentMethod: 'pay_at_clinic',
+        timestamp: new Date().toISOString(),
+      };
+
+      bookings.push(newBooking);
+      transaction.set(docRef, {bookings});
+
+      return {
+        slotNumber: nextSlotNumber,
+        orderId,
+        paymentId,
+        booking: newBooking,
+      };
+    });
+
+    return {
+      success: true,
+      slotNumber: result.slotNumber,
+      date: bookingData.date,
+      name: bookingData.name,
+      orderId: result.orderId,
+      paymentId: result.paymentId,
+      booking: result.booking,
+    };
+  } catch (error: unknown) {
+    console.error('Error confirming pay-at-clinic booking:', error);
 
     // eslint-disable-next-line @typescript-eslint/ban-ts-comment
     /* @ts-ignore */
