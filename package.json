@@ -23,7 +23,7 @@
     "type": "git",
     "url": "https://github.com/debbarmaatanu-dev/dr_amlan-s_ent_clinic_backend"
   },
-  "description": "Express Backend for Major Amlan's ENT & Allergy Clinic",
+  "description": "Express Backend for Major Amlan's ENT & Allergy Care",
   "dependencies": {
     "cloudinary": "2.11.0",
     "dotenv": "18.0.9",

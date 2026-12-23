@@ -4,7 +4,7 @@
  */
 
 const SAME_DAY_EVENING_CUTOFF_HOUR = 19;
-/** Same-day Sunday booking stops at noon; clinic session runs until 1:00 PM */
+/** Same-day Sunday booking stops at noon; clinic session runs until 1:30 PM */
 const SAME_DAY_SUNDAY_CUTOFF_HOUR = 12;
 const BOOKING_ADVANCE_DAYS = 10;
 
