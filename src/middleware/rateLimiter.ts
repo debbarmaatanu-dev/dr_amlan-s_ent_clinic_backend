@@ -11,10 +11,10 @@ export const generalRateLimiter = rateLimit({
   // Use default key generator to avoid IPv6 issues
 });
 
-// Online booking protection: 5 attempts per IP per 30 minutes (per instance)
+// Online booking protection: 10 attempts per IP per 30 minutes (per instance)
 export const bookingRateLimiter = rateLimit({
   windowMs: 30 * 60 * 1000, // 30 minutes
-  max: 5,
+  max: 10,
   message: {
     success: false,
     error:

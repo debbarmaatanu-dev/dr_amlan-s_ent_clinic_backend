@@ -180,7 +180,7 @@ describe('POST /api/appointment/book-pay-at-clinic', () => {
   });
 
   // Runs last: the booking limiter keeps its count for the whole file
-  it('limits booking attempts per IP (5 per 30 minutes)', async () => {
+  it('limits booking attempts per IP (10 per 30 minutes)', async () => {
     const app = await withApp();
     const body = {
       date: '2026-09-03',
@@ -192,7 +192,7 @@ describe('POST /api/appointment/book-pay-at-clinic', () => {
     };
 
     let limited: Awaited<ReturnType<typeof postJson>> | undefined;
-    for (let attempt = 0; attempt < 6 && !limited; attempt++) {
+    for (let attempt = 0; attempt < 11 && !limited; attempt++) {
       const result = await postJson(
         app,
         '/api/appointment/book-pay-at-clinic',
