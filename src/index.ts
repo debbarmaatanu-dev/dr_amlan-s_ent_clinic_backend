@@ -122,14 +122,6 @@ app.get('/', (_, res) => {
   }
 });
 
-app.get('/test', (_, res) => {
-  res.json({
-    message: 'Test endpoint working',
-    env: process.env.NODE_ENV,
-    hasFirebaseProjectId: !!process.env.FIREBASE_PROJECT_ID,
-  });
-});
-
 // Health check endpoint for Vercel
 app.get('/health', (_, res) => {
   res.json({

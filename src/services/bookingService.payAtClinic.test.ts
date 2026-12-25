@@ -11,7 +11,10 @@ jest.mock('./firebaseAdmin.js', () => ({
   },
 }));
 
-import {confirmPayAtClinicBooking} from './bookingService.js';
+import {
+  confirmPayAtClinicBooking,
+  MAX_BOOKINGS_PER_PHONE_PER_DATE,
+} from './bookingService.js';
 
 describe('confirmPayAtClinicBooking', () => {
   beforeEach(() => {
@@ -150,5 +153,82 @@ describe('confirmPayAtClinicBooking', () => {
 
     expect(result.success).toBe(true);
     expect(result.slotNumber).toBe(11);
+  });
+
+  describe('per-phone limit for one appointment date', () => {
+    const mockExistingBookings = (phones: string[]) => {
+      const set = jest.fn();
+      mockRunTransaction.mockImplementation(
+        async (
+          callback: (tx: {
+            get: (ref: unknown) => Promise<unknown>;
+            set: (ref: unknown, data: unknown) => void;
+          }) => Promise<unknown>,
+        ) =>
+          callback({
+            get: jest.fn(async () => ({
+              exists: true,
+              data: () => ({
+                bookings: phones.map((phone, i) => ({
+                  slotNumber: i + 1,
+                  phone,
+                })),
+              }),
+            })),
+            set,
+          }),
+      );
+      return set;
+    };
+
+    const book = () =>
+      confirmPayAtClinicBooking({
+        date: '2026-09-03',
+        name: 'Same Phone',
+        gender: 'Male',
+        age: 30,
+        phone: '9876543213',
+        amount: 500,
+      });
+
+    it('is 10 bookings', () => {
+      expect(MAX_BOOKINGS_PER_PHONE_PER_DATE).toBe(10);
+    });
+
+    it('allows the 10th booking for the same phone', async () => {
+      const set = mockExistingBookings(Array(9).fill('9876543213'));
+
+      const result = await book();
+
+      expect(result.success).toBe(true);
+      expect(result.slotNumber).toBe(10);
+      expect(set).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses the 11th booking for the same phone without writing', async () => {
+      const set = mockExistingBookings(Array(10).fill('9876543213'));
+
+      const result = await book();
+
+      expect(result).toEqual({
+        success: false,
+        error:
+          'This phone number already has 10 bookings for this date. Please call +91 6033521499 for help.',
+      });
+      expect(set).not.toHaveBeenCalled();
+    });
+
+    it('does not count other phone numbers', async () => {
+      const set = mockExistingBookings([
+        ...Array(9).fill('9876543213'),
+        ...Array(10).fill('9876543299'),
+      ]);
+
+      const result = await book();
+
+      expect(result.success).toBe(true);
+      expect(result.slotNumber).toBe(20);
+      expect(set).toHaveBeenCalledTimes(1);
+    });
   });
 });

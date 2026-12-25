@@ -178,4 +178,34 @@ describe('POST /api/appointment/book-pay-at-clinic', () => {
       code: 'CLINIC_CLOSED',
     });
   });
+
+  // Runs last: the booking limiter keeps its count for the whole file
+  it('limits booking attempts per IP (5 per 30 minutes)', async () => {
+    const app = await withApp();
+    const body = {
+      date: '2026-09-03',
+      name: 'A',
+      gender: 'Male',
+      age: 30,
+      phone: '9876543210',
+      amount: 400,
+    };
+
+    let limited: Awaited<ReturnType<typeof postJson>> | undefined;
+    for (let attempt = 0; attempt < 6 && !limited; attempt++) {
+      const result = await postJson(
+        app,
+        '/api/appointment/book-pay-at-clinic',
+        body,
+      );
+      if (result.status === 429) limited = result;
+    }
+
+    expect(limited?.json).toEqual({
+      success: false,
+      error:
+        'Too many booking attempts. Please try again in 30 minutes or call +91 6033521499.',
+      code: 'BOOKING_RATE_LIMITED',
+    });
+  });
 });

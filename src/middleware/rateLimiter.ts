@@ -11,6 +11,21 @@ export const generalRateLimiter = rateLimit({
   // Use default key generator to avoid IPv6 issues
 });
 
+// Online booking protection: 5 attempts per IP per 30 minutes (per instance)
+export const bookingRateLimiter = rateLimit({
+  windowMs: 30 * 60 * 1000, // 30 minutes
+  max: 5,
+  message: {
+    success: false,
+    error:
+      'Too many booking attempts. Please try again in 30 minutes or call +91 6033521499.',
+    code: 'BOOKING_RATE_LIMITED',
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  // Use default key generator to avoid IPv6 issues
+});
+
 // Payment route protection (most critical)
 export const paymentRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes

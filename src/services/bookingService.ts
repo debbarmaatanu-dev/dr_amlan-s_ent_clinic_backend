@@ -163,6 +163,9 @@ export const confirmBooking = async (
   }
 };
 
+/** Most online bookings one phone number can hold for a single appointment date. */
+export const MAX_BOOKINGS_PER_PHONE_PER_DATE = 10;
+
 /**
  * TEMPORARY: Confirm booking with payment at clinic (no PhonePe / no pending_bookings).
  * Preserves paid `confirmBooking` above for gateway restore.
@@ -192,6 +195,13 @@ export const confirmPayAtClinicBooking = async (
           throw new Error('NO_SLOTS_AVAILABLE');
         }
         */
+
+        const phoneBookings = bookings.filter(
+          (b: BookingData) => b.phone === bookingData.phone,
+        ).length;
+        if (phoneBookings >= MAX_BOOKINGS_PER_PHONE_PER_DATE) {
+          throw new Error('PHONE_LIMIT_REACHED');
+        }
 
         const maxSlot = bookings.reduce(
           (max: number, b: BookingData) => Math.max(max, b.slotNumber),
@@ -241,6 +251,15 @@ export const confirmPayAtClinicBooking = async (
     /* @ts-ignore */
     if (error.message === 'NO_SLOTS_AVAILABLE') {
       return {success: false, error: 'No slots available for this date'};
+    }
+
+    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+    /* @ts-ignore */
+    if (error.message === 'PHONE_LIMIT_REACHED') {
+      return {
+        success: false,
+        error: `This phone number already has ${MAX_BOOKINGS_PER_PHONE_PER_DATE} bookings for this date. Please call +91 6033521499 for help.`,
+      };
     }
 
     return {success: false, error: 'Failed to confirm booking'};

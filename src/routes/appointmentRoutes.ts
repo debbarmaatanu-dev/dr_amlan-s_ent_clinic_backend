@@ -5,6 +5,7 @@ import {confirmPayAtClinicBooking} from '../services/bookingService.js';
 import {validateBookingDate} from '../utils/clinicSchedule.js';
 import {isClinicOpen} from '../services/clinicService.js';
 import {logger} from '../utils/logger.js';
+import {bookingRateLimiter} from '../middleware/rateLimiter.js';
 
 const router = express.Router();
 
@@ -23,7 +24,7 @@ const formatDateToDocId = (dateString: string): string => {
  * Book online without PhonePe; payment collected at the clinic.
  * PhonePe create-order / confirmBooking pipeline remains in paymentRoutes + bookingService.
  */
-router.post('/book-pay-at-clinic', async (req, res) => {
+router.post('/book-pay-at-clinic', bookingRateLimiter, async (req, res) => {
   try {
     const {date, name, gender, age, phone, amount} = req.body;
 
